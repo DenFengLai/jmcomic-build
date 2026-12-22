@@ -1,6 +1,7 @@
 import fs from "fs"
 import path from "path"
 import { execSync } from "child_process"
+import mainPackage from "../packages/jmcomic/package.json" with { type: "json" }
 
 const VERSION = process.env.VERSION
 const ASSETS_DIR = process.env.RELEASE_ASSETS_DIR || "release-assets"
@@ -110,6 +111,7 @@ function writePackageJson(dir, name, platform, cli, version) {
   const pkg = {
     name,
     version,
+    repository: mainPackage.repository,
     os: [platform.os],
     cpu: [platform.cpu],
     main: "./index.js",
@@ -118,7 +120,7 @@ function writePackageJson(dir, name, platform, cli, version) {
       "./bin/*": "./bin/*"
     },
     bin: {
-      [cli.bin]: `./bin/${binName}`
+      [cli.bin]: `bin/${binName}`
     },
     files: ["bin", "index.js"],
     publishConfig: {

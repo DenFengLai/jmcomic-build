@@ -20,7 +20,7 @@ on:
         required: false
         default: ""
       img2pdf:
-        description: "发布特殊 img2pdf 版本并为 npm 添加 img2pd tag"
+        description: "发布特殊 img2pdf 版本并为 npm 添加 img2pdf tag"
         type: boolean
         required: true
         default: true
@@ -33,7 +33,7 @@ on:
     - cron: "0 2 * * *"
 
 permissions:
-  contents: write # 统一授予写权限，确保 release 检查和创建不出错
+  contents: read
 
 concurrency:
   group: build-and-release
@@ -63,7 +63,7 @@ jobs:
           INPUT_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'release' }}
           INPUT_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || '' }}
           INPUT_SUFFIX: ${{ github.event_name == 'workflow_dispatch' && inputs.suffix || '' }}
-          INPUT_IMG2PDF: ${{ github.event_name == 'workflow_dispatch' && inputs.img2pdf || 'true' }}
+          INPUT_IMG2PDF: ${{ github.event_name != 'workflow_dispatch' || inputs.img2pdf }}
           FORCE_BUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.force_build || 'false' }}
         shell: bash
         run: |
@@ -267,9 +267,18 @@ jobs:
     # 严格拦截：即使前置任务成功，只要 run_publish 不为 true 绝对不执行
     if: needs.resolve.outputs.run_publish == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # 创建 GitHub Release
+      id-token: write # npm Trusted Publishing
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+      # npm 11 要求带后缀的版本显式指定标签，img2pdf 仍用 --tag 覆盖。
+      NPM_CONFIG_TAG: latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -277,13 +286,19 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Set up Node for npm trusted publishing
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${{ needs.resolve.outputs.tag }}"
 
           # 直接创建 Release。如果 Tag 不存在，gh 会自动以当前代码状态创建 Tag
           gh release create "$TAG" release-assets/* \
@@ -291,17 +306,10 @@ jobs:
             --notes "Automated build for $TAG" \
             --repo "${{ github.repository }}"
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          registry-url: https://registry.npmjs.org
-
       - name: Build and publish npm platform packages
         env:
           VERSION: ${{ needs.resolve.outputs.full_version }}
           RELEASE_ASSETS_DIR: release-assets
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           IMG2PDF: ${{ needs.resolve.outputs.img2pdf }}
           NPM_TAG: ${{ needs.resolve.outputs.npm_tag }}
         run: node scripts/package.js
@@ -313,8 +321,6 @@ jobs:
 
       - name: Publish npm of jmcomic
         working-directory: packages/jmcomic
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         shell: bash
         run: |
           npm publish --access public
@@ -332,7 +338,6 @@ jobs:
         if: needs.resolve.outputs.img2pdf == 'true'
         working-directory: packages/jmcomic
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_TAG: ${{ needs.resolve.outputs.npm_tag }}
         shell: bash
         run: |
