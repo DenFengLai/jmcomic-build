@@ -87,6 +87,20 @@ runSync(["123456"])
 
 ## 构建与发布流程
 
+### GitHub Actions 可信发布
+
+`.github/workflows/build.yml` 的 `publish` 任务使用 Node.js 24 和 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)（OIDC），无需保存 npm 发布令牌。仅此任务有权申请 OIDC 凭证和创建 GitHub Release。
+
+在以下 7 个 npm 包的 Settings → Trusted publishing 中分别选择 GitHub Actions，填写所有者 `DenFengLai`、仓库 `jmcomic-build`、工作流文件名 `build.yml`，留空 Environment，并允许 `npm publish`。
+
+- 主包 `@jmcomic/jmcomic`
+- `@jmcomic/jmcomic-linux-gnu`、`@jmcomic/jmcomic-windows-x64`、`@jmcomic/jmcomic-macos-arm64`
+- `@jmcomic/jmv-linux-gnu`、`@jmcomic/jmv-windows-x64`、`@jmcomic/jmv-macos-arm64`
+
+`img2pdf` 变体与普通版共用包名，使用独立的版本后缀和 `img2pdf` 标签。每项新配置需在创建后 48 小时内首次成功发布。仅构建或因 GitHub Release 已存在而跳过发布的运行无法验证配置。
+
+### 本地发布
+
 1. 准备平台二进制产物到 `release-assets`
 2. 注入版本号：
 
@@ -103,12 +117,12 @@ VERSION=1.2.3 node scripts/package.js
 如果需要发布 `img2pdf` 变体：
 
 ```bash
-VERSION=1.2.3 IMG2PDF=true IMG2PDF_SUFFIX=img2pdf NPM_TAG=img2pd node scripts/package.js
+VERSION=1.2.3 IMG2PDF=true IMG2PDF_SUFFIX=img2pdf NPM_TAG=img2pdf node scripts/package.js
 ```
 
 ### 发布脚本会做什么
 
-`packages/js/package.js` 会：
+`scripts/package.js` 会：
 
 - 枚举 `jmcomic` 和 `jmv` 两个 CLI 包
 - 根据平台生成独立 npm 包目录
