@@ -8,12 +8,12 @@
   ],
   "main": "index.js",
   "bin": {
-    "jmcomic": "./cli.js"
+    "jmcomic": "cli.js"
   },
   "author": "hect0x7,DenFengLai",
   "repository": {
     "type": "git",
-    "url": "https://github.com/DenFengLai/jmcomic-build"
+    "url": "git+https://github.com/DenFengLai/jmcomic-build.git"
   },
   "license": "MIT",
   "type": "module",
